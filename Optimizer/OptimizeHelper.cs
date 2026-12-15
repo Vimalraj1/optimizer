@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -366,19 +366,11 @@ namespace Optimizer {
 
         internal static void DisableDefenderTelemetry()
         {
-            const string spynetPath = @"SOFTWARE\Policies\Microsoft\Windows Defender\Spynet";
-
-            Registry.SetValue(@"HKEY_LOCAL_MACHINE\" + spynetPath, "SpynetReporting", 0, RegistryValueKind.DWord);
-            Registry.SetValue(@"HKEY_LOCAL_MACHINE\" + spynetPath, "SubmitSamplesConsent", 2, RegistryValueKind.DWord);
+            // MRT reporting is separate from Defender's cloud-assisted protection.
+            // Restore the protection policies changed by older versions of this toggle.
+            EnableDefenderTelemetry();
             Registry.SetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\MRT", "DontReportInfectionInformation", 1, RegistryValueKind.DWord);
-
-            if (Utilities.CurrentWindowsVersion >= WindowsVersion.Windows10)
-            {
-                Registry.SetValue(@"HKEY_LOCAL_MACHINE\" + spynetPath, "DisableBlockAtFirstSeen", 1, RegistryValueKind.DWord);
-                Registry.SetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\MpEngine", "MpEnablePus", 0, RegistryValueKind.DWord);
-            }
         }
-
         internal static void EnableDefenderTelemetry()
         {
             Utilities.TryDeleteRegistryValue(true, @"SOFTWARE\Policies\Microsoft\Windows Defender\Spynet", "SpynetReporting");
