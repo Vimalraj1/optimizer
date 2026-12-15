@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -47,7 +47,7 @@ namespace Optimizer {
         DesktopTypePosition _desktopItemPosition = DesktopTypePosition.Top;
 
         public List<AppInfo> AppsFromFeed = new List<AppInfo>();
-        readonly string _feedLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/feed.json";
+        readonly string _feedLink = "https://raw.githubusercontent.com/Vimalraj1/optimizer/master/feed.json";
         readonly string _feedImages = "https://raw.githubusercontent.com/hellzerg/optimizer/master/images/feed.zip";
 
         readonly string _licenseLink = "https://www.gnu.org/licenses/gpl-3.0.en.html";
@@ -55,8 +55,8 @@ namespace Optimizer {
         readonly string _githubProjectLink = "https://github.com/hellzerg/optimizer";
         readonly string _paypalSupportLink = "https://www.paypal.com/paypalme/supportoptimizer";
 
-        readonly string _latestVersionLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/version.txt";
-        readonly string _changelogRawLink = "https://raw.githubusercontent.com/hellzerg/optimizer/master/CHANGELOG.md";
+        readonly string _latestVersionLink = "https://raw.githubusercontent.com/Vimalraj1/optimizer/master/version.txt";
+        readonly string _changelogRawLink = "https://raw.githubusercontent.com/Vimalraj1/optimizer/master/CHANGELOG.md";
         readonly string _faqSectionLink = "https://github.com/hellzerg/optimizer/blob/master/FAQ.md";
 
         readonly string _bugReportLink = "https://github.com/hellzerg/optimizer/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=";
@@ -64,7 +64,6 @@ namespace Optimizer {
 
         string _noNewVersionMessage = "You already have the latest version!";
         string _betaVersionMessage = "You are using an experimental version!";
-        string _newVersionMessage = "There is a new version available! Do you want to download it now?\nApp will restart in a few seconds.";
 
         readonly string _blockedIP = "0.0.0.0";
 
@@ -113,13 +112,6 @@ namespace Optimizer {
             return Program.DPI_PREFERENCE / 2;
         }
 
-        private string NewDownloadLink(string latestVersion, string executableName)
-        {
-            return string.Format(CultureInfo.InvariantCulture,
-                "https://github.com/hellzerg/optimizer/releases/download/{0}/{1}",
-                Uri.EscapeDataString(latestVersion), Uri.EscapeDataString(executableName));
-        }
-
         private static Version NormalizeReleaseVersion(Version version)
         {
             return new Version(version.Major, version.Minor,
@@ -148,22 +140,6 @@ namespace Optimizer {
             }
 
             return version;
-        }
-
-        private static bool IsHttpNotFound(WebException exception)
-        {
-            WebResponse response = exception.Response;
-            if (response == null) return false;
-
-            try
-            {
-                HttpWebResponse httpResponse = response as HttpWebResponse;
-                return httpResponse != null && httpResponse.StatusCode == HttpStatusCode.NotFound;
-            }
-            finally
-            {
-                response.Close();
-            }
         }
 
         private static string GetWebExceptionMessage(string operation, WebException exception, string requestUrl = null)
@@ -226,104 +202,6 @@ namespace Optimizer {
             }
         }
 
-        private static void TryDeleteFile(string path)
-        {
-            try
-            {
-                if (File.Exists(path)) File.Delete(path);
-            }
-            catch { }
-        }
-
-        private static void ValidateDownloadedExecutable(string path)
-        {
-            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                byte[] dosHeader = new byte[64];
-                if (stream.Read(dosHeader, 0, dosHeader.Length) != dosHeader.Length ||
-                    dosHeader[0] != 0x4D || dosHeader[1] != 0x5A)
-                {
-                    throw new InvalidDataException("The downloaded update is not a valid Windows executable.");
-                }
-
-                int peHeaderOffset = BitConverter.ToInt32(dosHeader, 0x3C);
-                if (peHeaderOffset < dosHeader.Length || peHeaderOffset > stream.Length - 4)
-                {
-                    throw new InvalidDataException("The downloaded update has an invalid PE header.");
-                }
-
-                stream.Position = peHeaderOffset;
-                byte[] peSignature = new byte[4];
-                if (stream.Read(peSignature, 0, peSignature.Length) != peSignature.Length ||
-                    peSignature[0] != 0x50 || peSignature[1] != 0x45 ||
-                    peSignature[2] != 0 || peSignature[3] != 0)
-                {
-                    throw new InvalidDataException("The downloaded update has an invalid PE signature.");
-                }
-            }
-        }
-
-        private void DownloadUpdateAsset(string latestVersion, string executableName, string destination)
-        {
-            string downloadUrl = NewDownloadLink(latestVersion, executableName);
-            try
-            {
-                using (WebClient downloader = new UpdateWebClient())
-                {
-                    downloader.DownloadFile(downloadUrl, destination);
-                }
-            }
-            catch (WebException ex)
-            {
-                ex.Data["RequestUrl"] = downloadUrl;
-                throw;
-            }
-
-            ValidateDownloadedExecutable(destination);
-        }
-
-        private void DownloadUpdateExecutable(string latestVersion, string destination)
-        {
-            string preferredName = "Optimizer.exe";
-            string fallbackName = "Optimizer-" + latestVersion + ".exe";
-
-            try
-            {
-                try
-                {
-                    DownloadUpdateAsset(latestVersion, preferredName, destination);
-                    return;
-                }
-                catch (WebException ex)
-                {
-                    if (!IsHttpNotFound(ex)) throw;
-                    TryDeleteFile(destination);
-                }
-
-                try
-                {
-                    DownloadUpdateAsset(latestVersion, fallbackName, destination);
-                }
-                catch (WebException ex)
-                {
-                    bool notFound = IsHttpNotFound(ex);
-                    TryDeleteFile(destination);
-                    if (notFound)
-                    {
-                        throw new FileNotFoundException(
-                            string.Format(CultureInfo.InvariantCulture,
-                                "The {0} release contains neither Optimizer.exe nor {1}.", latestVersion, fallbackName), ex);
-                    }
-                    throw;
-                }
-            }
-            catch
-            {
-                TryDeleteFile(destination);
-                throw;
-            }
-        }
-
         private void CheckForUpdate(bool silentCheck = false)
         {
             string latestVersion;
@@ -377,78 +255,12 @@ namespace Optimizer {
                     return;
                 }
 
-                _updateForm = new UpdateForm(_newVersionMessage, true, ParseChangelog(), latestVersion);
+                const string manualUpdateMessage = "A new version is available. Open the official release page? " +
+                    "Updates must be downloaded and verified manually; this fork does not replace or execute itself.";
+                _updateForm = new UpdateForm(manualUpdateMessage, true, ParseChangelog(), latestVersion);
                 if (_updateForm.ShowDialog() == DialogResult.Yes)
                 {
-                    string tempFile = null;
-                    try
-                    {
-                        Assembly currentAssembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
-                        if (currentAssembly == null || string.IsNullOrWhiteSpace(currentAssembly.Location))
-                        {
-                            throw new InvalidOperationException("Could not determine the current Optimizer executable path.");
-                        }
-
-                        string appFile = currentAssembly.Location;
-                        string appFolder = Path.GetDirectoryName(appFile);
-                        string appExtension = Path.GetExtension(appFile);
-                        string archiveFile = Path.Combine(appFolder, "Optimizer_old" + appExtension);
-                        tempFile = Path.Combine(appFolder, "Optimizer_tmp" + appExtension);
-
-                        // Download before moving the running executable. Prefer the stable name,
-                        // and only use the legacy versioned name when the preferred asset is 404.
-                        DownloadUpdateExecutable(latestVersion, tempFile);
-
-                        bool originalMoved = false;
-                        try
-                        {
-                            if (File.Exists(archiveFile)) File.Delete(archiveFile);
-                            File.Move(appFile, archiveFile);
-                            originalMoved = true;
-                            File.Move(tempFile, appFile);
-                        }
-                        catch (Exception updateException)
-                        {
-                            if (originalMoved && !File.Exists(appFile) && File.Exists(archiveFile))
-                            {
-                                try
-                                {
-                                    File.Move(archiveFile, appFile);
-                                }
-                                catch (Exception restoreException)
-                                {
-                                    throw new IOException(
-                                        "The update failed and the original executable could not be restored. " +
-                                        "The backup remains at: " + archiveFile,
-                                        new AggregateException(updateException, restoreException));
-                                }
-                            }
-
-                            throw;
-                        }
-
-                        // BYPASS SINGLE-INSTANCE MECHANISM
-                        _trayMenu = false;
-                        if (Program.MUTEX != null)
-                        {
-                            Program.MUTEX.ReleaseMutex();
-                            Program.MUTEX.Dispose();
-                            Program.MUTEX = null;
-                        }
-
-                        Application.Restart();
-                    }
-                    catch (Exception ex)
-                    {
-                        if (!string.IsNullOrEmpty(tempFile)) TryDeleteFile(tempFile);
-                        WebException webException = ex as WebException;
-                        string message = webException == null
-                            ? ex.Message
-                            : GetWebExceptionMessage("Could not download the update", webException,
-                                webException.Data["RequestUrl"] as string);
-                        Logger.LogError("MainForm.CheckForUpdate", ex.ToString() + Environment.NewLine + message, string.Empty);
-                        FluentMessageBox.Show(message);
-                    }
+                    Process.Start(new ProcessStartInfo("https://github.com/Vimalraj1/optimizer/releases") { UseShellExecute = true });
                 }
             }
             else if (versionComparison == 0)
@@ -2505,7 +2317,6 @@ namespace Optimizer {
             {
                 _noNewVersionMessage = OptionsHelper.TranslationList["noNewVersion"];
                 _betaVersionMessage = OptionsHelper.TranslationList["betaVersion"];
-                _newVersionMessage = OptionsHelper.TranslationList["newVersion"];
                 _restartMessage = OptionsHelper.TranslationList["restartAndApply"];
                 _removeStartupItemsMessage = OptionsHelper.TranslationList["removeAllStartup"];
                 _removeHostsEntriesMessage = OptionsHelper.TranslationList["removeAllHosts"];
@@ -5019,6 +4830,7 @@ namespace Optimizer {
 
                         try
                         {
+                            using (var verifiedInstaller = InstallerTrust.OpenVerified(installer))
                             using (Process process = new Process())
                             {
                                 installCount++;
@@ -5036,6 +4848,7 @@ namespace Optimizer {
                         catch (Exception ex)
                         {
                             Logger.LogError("MainForm.AutoInstall", installer + Environment.NewLine + ex.Message, ex.StackTrace);
+                            downloadLog += "• " + Path.GetFileName(installer) + ": " + ex.Message + Environment.NewLine;
                         }
                     }
                 }
@@ -5066,8 +4879,7 @@ namespace Optimizer {
                 if (string.IsNullOrWhiteSpace(downloadLink)) throw new InvalidOperationException("No download URL was provided.");
 
                 Uri downloadUri = new Uri(downloadLink, UriKind.Absolute);
-                if (downloadUri.Scheme != Uri.UriSchemeHttp && downloadUri.Scheme != Uri.UriSchemeHttps)
-                    throw new InvalidOperationException("Only HTTP and HTTPS installer downloads are supported.");
+                SecureDownload.RequireHttps(downloadUri);
 
                 string extension = downloadLink.IndexOf(".msi", StringComparison.OrdinalIgnoreCase) >= 0 ? ".msi" : ".exe";
                 string safeTitle = Utilities.SanitizeFileFolderName(app.Title).Trim();
@@ -5085,14 +4897,12 @@ namespace Optimizer {
                 progressDownloader.IsIndeterminate = true;
                 txtDownloadStatus.Text = string.Format("({0}/{1}) - {2} ...", appNumber, appCount, app.Title);
 
-                using (WebClient downloader = new WebClient())
+                await SecureDownload.DownloadAsync(downloadUri, temporaryFile, (received, total) =>
                 {
-                    downloader.Headers.Add("User-Agent: Other");
-                    downloader.Encoding = Encoding.UTF8;
-                    downloader.DownloadProgressChanged += (sender, e) => Downloader_DownloadProgressChanged(app.Title, appNumber, appCount, e);
-                    await downloader.DownloadFileTaskAsync(downloadUri, temporaryFile);
-                }
-
+                    progressDownloader.IsIndeterminate = !total.HasValue || total.Value <= 0;
+                    if (total.HasValue && total.Value > 0)
+                        progressDownloader.Value = (int)Math.Min(100, received * 100.0 / total.Value);
+                });
                 if (File.Exists(destinationFile))
                     File.Replace(temporaryFile, destinationFile, null);
                 else

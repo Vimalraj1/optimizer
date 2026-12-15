@@ -293,6 +293,8 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <Compile Include="CoreHelper.cs" />
+    <Compile Include="SecureDownload.cs" />
+    <Compile Include="InstallerTrust.cs" />
     <Compile Include="Models\SilentConfig.cs" />
     <Compile Include="SilentOps.cs" />
     <Compile Include="Forms\StartupPreviewForm.cs">
